@@ -10,7 +10,8 @@ import { FakeCredentials, FakeSupervisor, NOW, ticket, success } from './helpers
 async function fixture(): Promise<{ service: TicketMate; supervisor: FakeSupervisor; credentials: FakeCredentials; cleanup: () => Promise<void> }> {
   const directory = await mkdtemp(join(tmpdir(), 'ticketmate-test-'));
   const supervisor = new FakeSupervisor(), credentials = new FakeCredentials();
-  return { service: new TicketMate(new Store(directory), credentials, supervisor, async () => {}),
+  return { service: new TicketMate(new Store(directory), credentials, supervisor, async () => {},
+    async () => ({ aliases: ['devbox', 'devbox2'], failed: [], error: false })),
     supervisor, credentials, cleanup: () => rm(directory, { recursive: true, force: true }) };
 }
 
@@ -25,6 +26,29 @@ test('开关启停、保留其他字段和私有文件权限', async () => {
     assert.equal((await stat(join(f.service.store.directory, 'settings.json'))).mode & 0o777, 0o600);
     assert.equal((await f.service.check()).phase, 'disabled');
     assert.deepEqual(f.credentials.calls, []);
+  } finally { await f.cleanup(); }
+});
+
+test('仅开启开关即可识别身份和 SSH 别名，运行中不静默切换身份', async () => {
+  const f = await fixture();
+  try {
+    const settings = await f.service.update({ enabled: true }, true);
+    assert.equal(settings.principal, ticket.principal);
+    assert.equal(settings.sshHosts, 'devbox,devbox2');
+    f.credentials.value = { ...ticket, principal: 'bob@EXAMPLE.COM' };
+    await assert.rejects(f.service.update({ enabled: true }, true), /身份已变化/);
+    assert.equal((await f.service.store.settings()).principal, ticket.principal);
+    await f.service.update({ enabled: false }, true);
+    assert.equal((await f.service.update({ enabled: true }, true)).principal, 'bob@EXAMPLE.COM');
+  } finally { await f.cleanup(); }
+});
+
+test('自动识别缺少票据时明确报错且不开启服务', async () => {
+  const f = await fixture();
+  try {
+    f.credentials.value = null;
+    await assert.rejects(f.service.update({ enabled: true }, true), /未检测到/);
+    assert.equal(f.supervisor.active, false);
   } finally { await f.cleanup(); }
 });
 

@@ -8,7 +8,7 @@ description: 在本机 macOS 检查或自动维护 SSH 使用的 Kerberos 票据
 仅在发起 SSH 的本机 Mac 桌面会话使用。不得在远端 devbox 或云端运行。
 
 1. 调用 `ticketmate.status` 查看默认身份与票据状态，再调用 `ticketmate.discover` 检查 SSH GSSAPI 配置。
-2. 用户要求启用时，通过 `settings.update` 写入身份、逗号分隔的 SSH 别名及 `enabled: true`。不要把本地 Unix 用户名当作 Kerberos principal。
+2. 用户要求启用时，通过 `settings.update` 设置 `enabled: true`；插件会自动识别当前票据身份和 SSH 别名，不需要用户手填。运行中身份变化时会停止维护；用户切换账号后应先关闭再开启。
 3. 续期不需要保存密码。无法续期且用户希望自动重新获取时，解释这会由本机 kinit 使用已授权钥匙串，然后设置 `allowReacquire: true`。不读取钥匙串密码，不让用户把密码发到聊天。
 4. 调用 `ticketmate.check` 检查；用户要求立即刷新时调用 `ticketmate.refresh`。读回状态区分 renewed、reacquired、needs-login 与 retrying。
 5. 需要重新登录时，让用户自行在终端运行 `kinit --keychain USER@REALM`，然后重新检查。不要通过 MCP 收集密码或 MFA，不使用明文密码文件。

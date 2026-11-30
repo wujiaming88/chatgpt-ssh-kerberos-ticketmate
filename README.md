@@ -19,9 +19,9 @@ codex plugin add ticketmate@ticketmate-marketplace
 
 首次设置：
 
-1. 查看状态，确认 Kerberos 身份，例如 `alice@EXAMPLE.COM`。
-2. 填写 SSH 配置中的连接别名，多个用逗号分隔。插件检查有效配置里的 `GSSAPIAuthentication yes`，但不会把配置检查当作真实认证证据。
-3. 开启「自动维护 Kerberos 票据」。默认提前 60 分钟检查是否需要刷新。
+1. 打开「查看票据状态」，插件会自动读取当前 Kerberos 身份，并识别本机 SSH 配置中的 Kerberos 别名。无需手填账号或连接列表。
+2. 开启「自动维护票据」。启用时固定当前身份，默认提前 60 分钟检查是否需要刷新。
+3. 点击「立即检查」，在状态面板查看结果、剩余有效时间、到期时间及后台运行状态。检查时显示进度，错误、暂停和等待重试也会给出明确反馈。
 4. 如果票据不能续期，而且希望使用已有钥匙串凭据自动重新获取，开启「允许钥匙串重新获取」。此项默认关闭。
 
 如果系统未配置钥匙串，请**自己在终端**执行一次：
@@ -46,7 +46,7 @@ kinit --keychain -r 7d alice@EXAMPLE.COM
 ```
 
 - 调度采用 `StartCalendarInterval`，睡眠错过的计划在唤醒后补执行；退出登录时停止、登录时加载。网络故障在下一个计划点按退避重试，最长一小时；没有专门的网络恢复事件监听。
-- `enabled` 管理的是共享身份，而不是单条 SSH 连接。连接列表用于范围说明与 GSSAPI 配置验证；**不监听 Codex 的连接活动**。开启后即使 SSH 断开、聊天关闭或客户端退出，也继续维护，直到主动关闭或退出 macOS 登录。
+- `enabled` 管理的是共享身份，而不是单条 SSH 连接。别名自动从 `~/.ssh/config` 及其 Include 文件中的具体 Host 项识别，筛选启用 GSSAPI 的配置；只显示配置结果，不证明已经连接或使用同一认证身份。**不监听 Codex 的连接活动**。开启后即使 SSH 断开、聊天关闭或客户端退出，也继续维护，直到主动关闭或退出 macOS 登录。
 - 默认身份发生变化时停止维护，避免覆盖其他账号。当前版本维护一个默认身份，不支持多个同时独立管理的身份。
 - 不主动重连 SSH，不刷新远端已委派票据。刷新本机票据也不会自动替换远端缓存。
 - 续期窗口结束后不能无限 `kinit -R`。`-r 7d` 只是请求最长续期窗口，最终由 KDC 决定。
@@ -86,10 +86,12 @@ npm run verify:local -- --hosts devbox,devbox2 --test-toggle --refresh
 | 设置 | 默认 | 含义 |
 | --- | --- | --- |
 | `enabled` | `false` | 后台维护开关 |
-| `principal` | 空 | 固定维护的 Kerberos 身份 |
-| `sshHosts` | 空 | 逗号分隔的 SSH 别名，启用时要求 GSSAPI |
 | `allowReacquire` | `false` | 允许系统 kinit 使用既有凭据重新获取 |
 | `renewBeforeMinutes` | `60` | 提前维护阈值，5–720 分钟 |
+
+身份和 SSH 别名不再作为原生设置输入项；内部配置仍保存开启时的身份与别名快照，CLI 保留显式参数用于高级用法。切换账号时先关闭再开启，避免后台静默更换维护身份。
+
+「查看票据状态」与「立即检查」通过 MCP App 打开持续可见的面板；不支持 UI 的宿主会收到简短中文文本，不再收到 JSON 提示框。面板内「立即检查」运行检查并展示结果，「刷新状态」只重新读取状态。
 
 MCP 工具：`settings.read`、`settings.update`、`ticketmate.status`、`ticketmate.discover`、`ticketmate.check`、`ticketmate.refresh`。
 
@@ -119,7 +121,7 @@ node "$HOME/Library/Application Support/TicketMate/runtime/cli.cjs" disable
 
 ## 验证范围
 
-见 [本机验证记录](docs/validation.md)。单元测试覆盖状态机、输入校验、XML 转义、失败退避、增量设置合并、私有权限及并发控制；协议测试通过真实 stdio 握手验证原生设置能力和开关读写。睡眠/唤醒、MFA、其他 macOS 版本、远端委派票据不在本次实机验证范围内。
+见 [本机验证记录](docs/validation.md)。单元测试覆盖状态机、输入校验、XML 转义、失败退避、增量设置合并、私有权限及并发控制；协议测试通过真实 stdio 握手验证原生设置能力和开关读写。27 项自动测试还覆盖面板加载状态、错误反馈、自动识别和身份切换保护。睡眠/唤醒、MFA、其他 macOS 版本、远端委派票据不在本次实机验证范围内。
 
 依赖锁定于 `package-lock.json`。通过 override 将 MCP Extensions 的 Zod 统一到已修复的直接依赖版本，避免引入旧版验证器漏洞。
 

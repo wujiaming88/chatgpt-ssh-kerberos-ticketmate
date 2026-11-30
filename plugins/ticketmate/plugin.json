@@ -1,9 +1,11 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "ticketmate",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "票伴：在本机 macOS 后台维护 SSH 使用的 Kerberos 票据。",
-  "author": { "name": "wujiaming88" },
+  "author": {
+    "name": "wujiaming88"
+  },
   "repository": "https://github.com/wujiaming88/chatgpt-ssh-kerberos-ticketmate",
   "extensions": {
     "com.openai": {
@@ -12,11 +14,13 @@
       "interface": {
         "displayName": "TicketMate · 票伴",
         "shortDescription": "macOS SSH Kerberos 自动续期",
-        "longDescription": "通过本地后台任务维护 Kerberos 票据，支持原生插件设置开关、到期检查与已授权钥匙串重新获取。",
+        "longDescription": "自动识别本机 Kerberos 身份和 SSH 配置，后台维护票据，并在状态面板展示检查进度、结果与到期时间。",
         "developerName": "wujiaming88",
         "category": "Developer Tools",
         "brandColor": "#147D92",
-        "defaultPrompt": ["检查本机 Kerberos 票据并设置 TicketMate 自动维护。"]
+        "defaultPrompt": [
+          "检查本机 Kerberos 票据并设置 TicketMate 自动维护。"
+        ]
       }
     }
   }

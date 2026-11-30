@@ -1,25 +1,27 @@
 import { Store } from './store.js';
 import { maintain } from './policy.js';
-import { hostAliases, validateHosts } from './ssh.js';
-import { patchSchema, settingsSchema, type Credentials, type Settings, type Supervisor, type CheckResult } from './types.js';
+import { hostAliases, validateHosts, discoverConnections } from './ssh.js';
+import { patchSchema, settingsSchema, type Credentials, type Settings, type Supervisor, type CheckResult, type Snapshot, type Discovery } from './types.js';
 
 export class TicketMate {
   constructor(readonly store: Store, private readonly credentials: Credentials,
-    private readonly supervisor: Supervisor, private readonly validate: (hosts: string) => Promise<void> = validateHosts) {}
+    private readonly supervisor: Supervisor, private readonly validate: (hosts: string) => Promise<void> = validateHosts,
+    private readonly detect: () => Promise<Discovery> = discoverConnections) {}
 
-  async status(): Promise<Record<string, unknown>> {
+  async status(): Promise<Snapshot> {
     const settings = await this.store.settings();
     const ticket = await this.credentials.inspect();
-    return { settings, serviceLoaded: await this.supervisor.loaded(), lastCheck: await this.store.result(),
+    return { settings, discovery: await this.detect(), serviceLoaded: await this.supervisor.loaded(), lastCheck: await this.store.result(),
       ticket: ticket ? { principal: ticket.principal, expiresAt: ticket.expiresAt,
         renewable: ticket.renewable, renewUntil: ticket.renewUntil } : null };
   }
 
-  async update(input: unknown): Promise<Settings> {
+  async update(input: unknown, automatic = false): Promise<Settings> {
     const patch = patchSchema.parse(input);
     return this.store.exclusive(async () => {
       const old = await this.store.settings();
-      const next = settingsSchema.parse({ ...old, ...patch });
+      const detected = automatic && patch.enabled === true ? await this.activation(old) : {};
+      const next = settingsSchema.parse({ ...old, ...patch, ...detected });
       hostAliases(next.sshHosts);
       if (next.enabled) await this.validateEnabled(next);
       // 先关闭持久配置，避免安装/卸载过程中旧进程继续更新票据。
@@ -35,6 +37,16 @@ export class TicketMate {
       }
       return next;
     });
+  }
+
+  private async activation(old: Settings): Promise<Pick<Settings, 'principal' | 'sshHosts'>> {
+    const ticket = await this.credentials.inspect();
+    if (!ticket) throw new Error('未检测到当前 Kerberos 身份，请先在本机终端登录。');
+    if (old.enabled && old.principal !== ticket.principal) throw new Error('当前身份已变化，请先关闭维护，再开启以选择新身份。');
+    const discovery = await this.detect();
+    if (discovery.error) throw new Error('无法读取本机 SSH 配置，请检查文件权限。');
+    if (!discovery.aliases.length) throw new Error('未识别到支持 Kerberos 的 SSH 别名，请先配置 SSH。');
+    return { principal: ticket.principal, sshHosts: discovery.aliases.join(',') };
   }
 
   private async validateEnabled(settings: Settings): Promise<void> {

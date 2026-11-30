@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { globSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, isAbsolute } from 'node:path';
-import { aliasSchema, type Runner } from './types.js';
+import { aliasSchema, type Runner, type Discovery } from './types.js';
 import { run } from './command.js';
 
 export interface SshHost { alias: string; gssapiConfigured: boolean; authentication: 'unverified' }
@@ -51,4 +51,18 @@ export async function validateHosts(hosts: string): Promise<void> {
   for (const alias of aliases) {
     if (!(await inspectHost(alias)).gssapiConfigured) throw new Error(`SSH 别名 ${alias} 未启用 GSSAPIAuthentication。`);
   }
+}
+
+/** 逐项报告无法解析的别名，避免一条坏配置掩盖其他可用连接。 */
+export async function discoverConnections(): Promise<Discovery> {
+  let aliases: string[];
+  try { aliases = await discoverAliases(); }
+  catch { return { aliases: [], failed: [], error: true }; }
+  const results = await Promise.allSettled(aliases.map((alias) => inspectHost(alias)));
+  const detected: Discovery = { aliases: [], failed: [], error: false };
+  results.forEach((result, index) => {
+    if (result.status === 'rejected') detected.failed.push(aliases[index]!);
+    else if (result.value.gssapiConfigured) detected.aliases.push(result.value.alias);
+  });
+  return detected;
 }

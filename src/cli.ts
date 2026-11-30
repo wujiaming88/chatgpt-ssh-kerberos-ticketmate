@@ -10,6 +10,8 @@ import { requireLocalMac } from './command.js';
 import { discoverAliases, inspectHost } from './ssh.js';
 import { loginInTerminal } from './login.js';
 
+declare const __TICKETMATE_UI__: string;
+
 const HELP = `TicketMate — macOS Kerberos 凭据维护
 用法: node cli.cjs <命令> [选项]
   status                 查看配置、票据和后台状态
@@ -46,7 +48,7 @@ async function main(): Promise<void> {
   const credentials = new MacCredentials();
   const bundle = join(dirname(resolve(process.argv[1]!)), 'cli.cjs');
   const service = new TicketMate(store, credentials, new LaunchAgent(store.directory, bundle));
-  if (command === 'serve') { serveStdio(() => createServer(service)); return; }
+  if (command === 'serve') { serveStdio(() => createServer(service, __TICKETMATE_UI__)); return; }
   if (command === 'login') {
     await loginInTerminal(values.principal || (await store.settings()).principal || (await credentials.inspect())?.principal || '');
     return;

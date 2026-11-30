@@ -1,6 +1,6 @@
 {
   "name": "chatgpt-ssh-kerberos-ticketmate",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -10,11 +10,12 @@
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test test/*.test.ts",
-    "check": "npm run typecheck && npm test && npm run build",
+    "check": "npm run typecheck && npm run build && npm test",
     "ticketmate": "node plugins/ticketmate/dist/cli.cjs",
     "verify:local": "tsx scripts/verify-local.ts"
   },
   "dependencies": {
+    "@modelcontextprotocol/ext-apps": "1.7.5",
     "@modelcontextprotocol/server": "2.4.0",
     "@openai/mcp-extensions": "0.2.1",
     "proper-lockfile": "4.1.2",
@@ -25,6 +26,7 @@
     "@types/node": "26.6.11",
     "@types/proper-lockfile": "4.1.4",
     "esbuild": "0.28.2",
+    "happy-dom": "21.0.4",
     "tsx": "4.23.15",
     "typescript": "7.0.2"
   },

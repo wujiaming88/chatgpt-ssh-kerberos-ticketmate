@@ -34,6 +34,16 @@ export const checkResultSchema = z.object({
   failures: z.number().int().min(0).max(8).optional(),
 }).strict();
 export type CheckResult = z.infer<typeof checkResultSchema>;
+export const discoverySchema = z.object({ aliases: z.array(z.string()), failed: z.array(z.string()), error: z.boolean() });
+export type Discovery = z.infer<typeof discoverySchema>;
+export const snapshotSchema = z.object({
+  settings: settingsSchema, serviceLoaded: z.boolean(), lastCheck: checkResultSchema.nullable(),
+  ticket: z.object({ principal: z.string(), expiresAt: z.number(), renewable: z.boolean(), renewUntil: z.number().nullable() }).nullable(),
+  discovery: discoverySchema,
+});
+export type Snapshot = z.infer<typeof snapshotSchema>;
+export const panelDataSchema = snapshotSchema.extend({ result: checkResultSchema.optional() });
+export type PanelData = z.infer<typeof panelDataSchema>;
 export interface CommandResult { code: number; stdout: string; stderr: string; timedOut: boolean }
 export type Runner = (file: string, args: string[], timeoutMs?: number) => Promise<CommandResult>;
 export interface Credentials {

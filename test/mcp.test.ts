@@ -9,6 +9,28 @@ import { z } from 'zod';
 
 const settingsResult = z.object({ values: z.record(z.string(), z.unknown()) });
 
+test('设置动作提供可见面板和可读结果，不输出 JSON 提示框', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'ticketmate-ui-'));
+  const client = new Client({ name: 'ticketmate-ui-test', version: '1' });
+  try {
+    await client.connect(new StdioClientTransport({ command: process.execPath,
+      args: ['--import', 'tsx', 'test/mcp-fixture.ts', directory], stderr: 'pipe' }));
+    const tools = await client.listTools();
+    for (const name of ['ticketmate.status', 'ticketmate.check']) {
+      const tool = tools.tools.find((item) => item.name === name);
+      assert.equal((tool?._meta?.ui as { resourceUri?: string })?.resourceUri, 'ui://ticketmate/status-v2.html');
+      const result = await client.callTool({ name, arguments: {} });
+      const text = z.array(z.object({ type: z.literal('text'), text: z.string() })).parse(result.content)[0]!.text;
+      assert.ok(!text.trim().startsWith('{'));
+      assert.match(text, /票据|维护/);
+      assert.ok(result.structuredContent);
+    }
+    const resource = await client.readResource({ uri: 'ui://ticketmate/status-v2.html' });
+    assert.equal(resource.contents[0]?.mimeType, 'text/html;profile=mcp-app');
+    assert.match(z.object({ text: z.string() }).parse(resource.contents[0]).text, /role="status"/);
+  } finally { await client.close(); await rm(directory, { recursive: true, force: true }); }
+});
+
 test('真实 stdio MCP 握手、原生 settings capability 与开关读写', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'ticketmate-mcp-'));
   const transport = new StdioClientTransport({ command: process.execPath,
@@ -20,8 +42,10 @@ test('真实 stdio MCP 握手、原生 settings capability 与开关读写', asy
     assert.deepEqual(capability, { readTool: 'settings.read', updateTool: 'settings.update' });
     const read = await client.callTool({ name: 'settings.read', arguments: {} });
     assert.equal(settingsResult.parse(read.structuredContent).values.enabled, false);
+    assert.ok(!('principal' in settingsResult.parse(read.structuredContent).values));
+    assert.ok(!('sshHosts' in settingsResult.parse(read.structuredContent).values));
     const update = await client.callTool({ name: 'settings.update', arguments: {
-      set: { principal: 'alice@EXAMPLE.COM', sshHosts: 'devbox', enabled: true },
+      set: { enabled: true },
     } });
     assert.ok(!update.isError);
     assert.equal(settingsResult.parse(update.structuredContent).values.enabled, true);
