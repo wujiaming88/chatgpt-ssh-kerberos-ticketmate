@@ -26,8 +26,8 @@ function registerSettings(server: McpServer, service: TicketMate): void {
     layout: [{ kind: 'group', title: '自动维护', items: [
       { kind: 'property', property: 'enabled' }, { kind: 'property', property: 'allowReacquire' },
       { kind: 'property', property: 'renewBeforeMinutes' },
-    ] }, { kind: 'group', title: '状态与检查', items: [
-      { kind: 'tool', tool: 'ticketmate.status' }, { kind: 'tool', tool: 'ticketmate.check' },
+    ] }, { kind: 'group', title: '状态', items: [
+      { kind: 'tool', tool: 'ticketmate.status' },
     ] }],
     read: async () => preferences(await service.store.settings()),
     update: async (set) => preferences(await service.update(set, true)),
@@ -40,14 +40,14 @@ function registerActions(server: McpServer, service: TicketMate): void {
     const result = await service.check();
     return reply({ ...await service.status(), result });
   };
-  server.registerTool('ticketmate.status', { title: '查看票据状态', inputSchema: z.object({}),
+  server.registerTool('ticketmate.status', { title: '票据状态', inputSchema: z.object({}),
     _meta: ui, annotations: { readOnlyHint: true } }, status);
-  server.registerTool('ticketmate.check', { title: '立即检查', inputSchema: z.object({}),
+  server.registerTool('ticketmate.check', { title: '检查并续期', inputSchema: z.object({}),
     _meta: ui, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true } }, check);
   // 面板内更新走纯数据工具，避免每次检查重新挂载界面。
   server.registerTool('ticketmate.snapshot', { title: '读取状态', inputSchema: z.object({}),
     _meta: { ui: { visibility: ['app'] } }, annotations: { readOnlyHint: true } }, status);
-  server.registerTool('ticketmate.check_data', { title: '检查票据', inputSchema: z.object({}),
+  server.registerTool('ticketmate.check_data', { title: '检查并续期', inputSchema: z.object({}),
     _meta: { ui: { visibility: ['app'] } }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true } }, check);
   server.registerTool('ticketmate.refresh', { title: '立即续期或重新获取', inputSchema: z.object({}),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false } }, async () => {
@@ -61,7 +61,7 @@ function registerActions(server: McpServer, service: TicketMate): void {
 }
 
 export function createServer(service: TicketMate, panelHtml: string): McpServer {
-  const server = new McpServer({ name: 'ticketmate', version: '0.2.0' });
+  const server = new McpServer({ name: 'ticketmate', version: '0.2.1' });
   server.registerResource('ticketmate-panel', URI, { mimeType: 'text/html;profile=mcp-app' }, async () => ({
     contents: [{ uri: URI, mimeType: 'text/html;profile=mcp-app', text: panelHtml,
       _meta: { ui: { prefersBorder: false, csp: { connectDomains: [], resourceDomains: [] } } } }],

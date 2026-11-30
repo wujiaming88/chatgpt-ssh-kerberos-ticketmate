@@ -15,7 +15,14 @@ test('设置动作提供可见面板和可读结果，不输出 JSON 提示框',
   try {
     await client.connect(new StdioClientTransport({ command: process.execPath,
       args: ['--import', 'tsx', 'test/mcp-fixture.ts', directory], stderr: 'pipe' }));
+    const settings = await client.callTool({ name: 'settings.read', arguments: {} });
+    const layout = z.object({ layout: z.array(z.object({
+      items: z.array(z.object({ kind: z.string(), tool: z.string().optional() })),
+    })) }).parse(settings.structuredContent).layout;
+    const actions = layout.flatMap((group) => group.items).filter((item) => item.kind === 'tool');
+    assert.deepEqual(actions.map((item) => item.tool), ['ticketmate.status']);
     const tools = await client.listTools();
+    assert.equal(tools.tools.find((item) => item.name === 'ticketmate.status')?.title, '票据状态');
     for (const name of ['ticketmate.status', 'ticketmate.check']) {
       const tool = tools.tools.find((item) => item.name === name);
       assert.equal((tool?._meta?.ui as { resourceUri?: string })?.resourceUri, 'ui://ticketmate/status-v2.html');

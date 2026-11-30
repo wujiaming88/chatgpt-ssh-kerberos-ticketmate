@@ -24,6 +24,7 @@ test('检查时显示加载并防重复，完成后持久展示结果和时间',
   let calls = 0;
   const { root, panel } = fixture(async () => { calls++; return new Promise((resolve) => { finish = resolve; }); });
   panel.receive({ structuredContent: data() }); panel.ready();
+  assert.equal(root.getElementById('check-label')?.textContent, '检查并续期');
   const pending = panel.perform(true);
   assert.equal(root.getElementById('check-label')?.textContent, '正在检查…');
   assert.equal(root.querySelector<HTMLButtonElement>('#check')?.disabled, true);
@@ -31,6 +32,7 @@ test('检查时显示加载并防重复，完成后持久展示结果和时间',
   finish({ structuredContent: { ...data(), result: { phase: 'healthy', checkedAt: Date.now(), message: '无需刷新' } } });
   await pending;
   assert.equal(root.getElementById('headline')?.textContent, '检查完成，票据有效');
+  assert.equal(root.getElementById('check-label')?.textContent, '检查并续期');
   assert.match(root.getElementById('checked')!.textContent!, /最近检查：\d/);
   assert.equal(root.querySelector<HTMLButtonElement>('#check')?.disabled, false);
   assert.equal(root.getElementById('panel')?.getAttribute('aria-busy'), 'false');

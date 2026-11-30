@@ -61,7 +61,7 @@ export function mountPanel(root: Document, callTool: CallTool): Panel {
     catch { fail('暂时无法连接本机服务，请稍后重试。'); }
     finally {
       busy = false; updateButtons(); element(root, 'panel').setAttribute('aria-busy', 'false');
-      element(root, 'check-label').textContent = '立即检查';
+      element(root, 'check-label').textContent = '检查并续期';
     }
   };
   check.onclick = () => { void perform(true); }; reload.onclick = () => { void perform(false); };
