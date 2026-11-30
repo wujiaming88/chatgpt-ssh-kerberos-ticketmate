@@ -62,3 +62,28 @@ test('真实 stdio MCP 握手、原生 settings capability 与开关读写', asy
     assert.equal(settingsResult.parse(disabled.structuredContent).values.enabled, false);
   } finally { await client.close(); await rm(directory, { recursive: true, force: true }); }
 });
+
+
+test('设置优先展示主开关和状态，续期选项明确单位与用途', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'ticketmate-settings-ux-'));
+  const client = new Client({ name: 'ticketmate-settings-ux-test', version: '1' });
+  try {
+    await client.connect(new StdioClientTransport({ command: process.execPath,
+      args: ['--import', 'tsx', 'test/mcp-fixture.ts', directory], stderr: 'pipe' }));
+    const result = await client.callTool({ name: 'settings.read', arguments: {} });
+    const settings = z.object({
+      schema: z.object({ properties: z.record(z.string(), z.object({ title: z.string(), description: z.string() })) }),
+      layout: z.array(z.object({ title: z.string(), items: z.array(z.object({
+        kind: z.string(), property: z.string().optional(), tool: z.string().optional(), description: z.string().optional(),
+      })) })),
+    }).parse(result.structuredContent);
+    assert.deepEqual(settings.layout.map((group) => group.title), ['票据管理', '续期选项']);
+    assert.deepEqual(settings.layout[0]!.items.map((item) => item.property ?? item.tool), ['enabled', 'ticketmate.status']);
+    assert.deepEqual(settings.layout[1]!.items.map((item) => item.property), ['allowReacquire', 'renewBeforeMinutes']);
+    assert.match(settings.layout[0]!.items[1]!.description!, /有效期.*检查结果/);
+    assert.equal(settings.schema.properties.enabled!.title, '自动续期');
+    assert.match(settings.schema.properties.allowReacquire!.description, /无法续期.*钥匙串/);
+    assert.match(settings.schema.properties.renewBeforeMinutes!.title, /分钟/);
+    assert.match(settings.schema.properties.renewBeforeMinutes!.description, /60.*5–720/);
+  } finally { await client.close(); await rm(directory, { recursive: true, force: true }); }
+});

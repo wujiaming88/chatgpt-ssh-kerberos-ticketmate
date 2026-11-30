@@ -19,15 +19,19 @@ function preferences(settings: Settings): Pick<Settings, 'enabled' | 'allowReacq
 function registerSettings(server: McpServer, service: TicketMate): void {
   new OpenAIExtensions(server).settings.register({
     fields: {
-      enabled: { schema: z.boolean(), title: '自动维护票据', description: '自动识别当前身份和 SSH 配置，在本机后台运行。' },
-      allowReacquire: { schema: z.boolean(), title: '允许钥匙串重新获取', description: '无法续期时使用已授权的系统凭据。' },
-      renewBeforeMinutes: { schema: z.number().int().min(5).max(720), title: '提前维护（分钟）' },
+      enabled: { schema: z.boolean(), title: '自动续期',
+        description: '自动识别本机身份和 SSH 配置，到期前尝试续期。关闭 Codex 后仍在后台运行。' },
+      allowReacquire: { schema: z.boolean(), title: '允许自动重新获取票据',
+        description: '无法续期时，使用已授权的 macOS 钥匙串凭据重新获取。插件不保存密码。' },
+      renewBeforeMinutes: { schema: z.number().int().min(5).max(720), title: '到期前多久续期（分钟）',
+        description: '自动续期开启时生效。建议 60 分钟，可设为 5–720 分钟。' },
     },
-    layout: [{ kind: 'group', title: '自动维护', items: [
-      { kind: 'property', property: 'enabled' }, { kind: 'property', property: 'allowReacquire' },
+    layout: [{ kind: 'group', title: '票据管理', items: [
+      { kind: 'property', property: 'enabled' },
+      { kind: 'tool', tool: 'ticketmate.status', description: '查看当前身份、有效期和最近检查结果。' },
+    ] }, { kind: 'group', title: '续期选项', items: [
+      { kind: 'property', property: 'allowReacquire' },
       { kind: 'property', property: 'renewBeforeMinutes' },
-    ] }, { kind: 'group', title: '状态', items: [
-      { kind: 'tool', tool: 'ticketmate.status' },
     ] }],
     read: async () => preferences(await service.store.settings()),
     update: async (set) => preferences(await service.update(set, true)),
@@ -61,7 +65,7 @@ function registerActions(server: McpServer, service: TicketMate): void {
 }
 
 export function createServer(service: TicketMate, panelHtml: string): McpServer {
-  const server = new McpServer({ name: 'ticketmate', version: '0.2.1' });
+  const server = new McpServer({ name: 'ticketmate', version: '0.2.2' });
   server.registerResource('ticketmate-panel', URI, { mimeType: 'text/html;profile=mcp-app' }, async () => ({
     contents: [{ uri: URI, mimeType: 'text/html;profile=mcp-app', text: panelHtml,
       _meta: { ui: { prefersBorder: false, csp: { connectDomains: [], resourceDomains: [] } } } }],

@@ -1,7 +1,7 @@
 import { App, applyDocumentTheme, applyHostStyleVariables } from '@modelcontextprotocol/ext-apps';
 import { mountPanel } from './panel.js';
 
-const app = new App({ name: 'TicketMate', version: '0.2.1' });
+const app = new App({ name: 'TicketMate', version: '0.2.2' });
 const panel = mountPanel(document, (name) => app.callServerTool({ name, arguments: {} }));
 
 function applyTheme(): void {
