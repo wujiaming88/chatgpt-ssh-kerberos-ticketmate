@@ -1,0 +1,9 @@
+{
+  "name": "ticketmate-marketplace",
+  "interface": { "displayName": "TicketMate" },
+  "plugins": [{
+    "name": "ticketmate", "source": { "source": "local", "path": "./plugins/ticketmate" },
+    "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+    "category": "Developer Tools"
+  }]
+}
