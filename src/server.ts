@@ -5,7 +5,7 @@ import type { TicketMate } from './service.js';
 import type { PanelData, Settings } from './types.js';
 import { readableSummary } from './presentation.js';
 
-const URI = 'ui://ticketmate/status-v2.html';
+const URI = 'ui://ticketmate/status-v3.html';
 const ui = { ui: { resourceUri: URI }, 'openai/outputTemplate': URI };
 
 function reply(data: PanelData): { content: { type: 'text'; text: string }[]; structuredContent: PanelData } {
@@ -65,7 +65,7 @@ function registerActions(server: McpServer, service: TicketMate): void {
 }
 
 export function createServer(service: TicketMate, panelHtml: string): McpServer {
-  const server = new McpServer({ name: 'ticketmate', version: '0.2.2' });
+  const server = new McpServer({ name: 'ticketmate', version: '0.2.3' });
   server.registerResource('ticketmate-panel', URI, { mimeType: 'text/html;profile=mcp-app' }, async () => ({
     contents: [{ uri: URI, mimeType: 'text/html;profile=mcp-app', text: panelHtml,
       _meta: { ui: { prefersBorder: false, csp: { connectDomains: [], resourceDomains: [] } } } }],

@@ -1,7 +1,7 @@
 import { Store } from './store.js';
 import { maintain } from './policy.js';
 import { hostAliases, validateHosts, discoverConnections } from './ssh.js';
-import { patchSchema, settingsSchema, type Credentials, type Settings, type Supervisor, type CheckResult, type Snapshot, type Discovery } from './types.js';
+import { patchSchema, settingsSchema, type Credentials, type Settings, type Supervisor, type CheckResult, type Snapshot, type Discovery, type Ticket } from './types.js';
 
 export class TicketMate {
   constructor(readonly store: Store, private readonly credentials: Credentials,
@@ -10,8 +10,12 @@ export class TicketMate {
 
   async status(): Promise<Snapshot> {
     const settings = await this.store.settings();
-    const ticket = await this.credentials.inspect();
-    return { settings, discovery: await this.detect(), serviceLoaded: await this.supervisor.loaded(), lastCheck: await this.store.result(),
+    let ticket: Ticket | null = null;
+    let ticketError: string | undefined;
+    // 状态查询可降级展示，读取错误不能阻止宿主打开诊断面板。
+    try { ticket = await this.credentials.inspect(); }
+    catch { ticketError = '无法读取本机票据，请稍后刷新状态或检查系统 Kerberos 服务。'; }
+    return { settings, ...(ticketError ? { ticketError } : {}), discovery: await this.detect(), serviceLoaded: await this.supervisor.loaded(), lastCheck: await this.store.result(),
       ticket: ticket ? { principal: ticket.principal, expiresAt: ticket.expiresAt,
         renewable: ticket.renewable, renewUntil: ticket.renewUntil } : null };
   }

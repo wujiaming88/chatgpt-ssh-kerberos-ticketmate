@@ -37,6 +37,7 @@ export type CheckResult = z.infer<typeof checkResultSchema>;
 export const discoverySchema = z.object({ aliases: z.array(z.string()), failed: z.array(z.string()), error: z.boolean() });
 export type Discovery = z.infer<typeof discoverySchema>;
 export const snapshotSchema = z.object({
+  ticketError: z.string().max(1024).optional(),
   settings: settingsSchema, serviceLoaded: z.boolean(), lastCheck: checkResultSchema.nullable(),
   ticket: z.object({ principal: z.string(), expiresAt: z.number(), renewable: z.boolean(), renewUntil: z.number().nullable() }).nullable(),
   discovery: discoverySchema,

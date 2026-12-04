@@ -25,14 +25,14 @@ test('设置动作提供可见面板和可读结果，不输出 JSON 提示框',
     assert.equal(tools.tools.find((item) => item.name === 'ticketmate.status')?.title, '票据状态');
     for (const name of ['ticketmate.status', 'ticketmate.check']) {
       const tool = tools.tools.find((item) => item.name === name);
-      assert.equal((tool?._meta?.ui as { resourceUri?: string })?.resourceUri, 'ui://ticketmate/status-v2.html');
+      assert.equal((tool?._meta?.ui as { resourceUri?: string })?.resourceUri, 'ui://ticketmate/status-v3.html');
       const result = await client.callTool({ name, arguments: {} });
       const text = z.array(z.object({ type: z.literal('text'), text: z.string() })).parse(result.content)[0]!.text;
       assert.ok(!text.trim().startsWith('{'));
       assert.match(text, /票据|维护/);
       assert.ok(result.structuredContent);
     }
-    const resource = await client.readResource({ uri: 'ui://ticketmate/status-v2.html' });
+    const resource = await client.readResource({ uri: 'ui://ticketmate/status-v3.html' });
     assert.equal(resource.contents[0]?.mimeType, 'text/html;profile=mcp-app');
     assert.match(z.object({ text: z.string() }).parse(resource.contents[0]).text, /role="status"/);
   } finally { await client.close(); await rm(directory, { recursive: true, force: true }); }
@@ -86,4 +86,25 @@ test('设置优先展示主开关和状态，续期选项明确单位与用途',
     assert.match(settings.schema.properties.renewBeforeMinutes!.title, /分钟/);
     assert.match(settings.schema.properties.renewBeforeMinutes!.description, /60.*5–720/);
   } finally { await client.close(); await rm(directory, { recursive: true, force: true }); }
+});
+
+
+test('空缓存或票据读取错误时状态工具仍返回面板可用的数据', async () => {
+  for (const mode of ['empty', 'inspect-error']) {
+    const directory = await mkdtemp(join(tmpdir(), 'ticketmate-reboot-ui-'));
+    const client = new Client({ name: 'ticketmate-reboot-test', version: '1' });
+    try {
+      await client.connect(new StdioClientTransport({ command: process.execPath,
+        args: ['--import', 'tsx', 'test/mcp-fixture.ts', directory, mode], stderr: 'pipe' }));
+      for (const name of ['ticketmate.status', 'ticketmate.snapshot']) {
+        const result = await client.callTool({ name, arguments: {} });
+        assert.ok(!result.isError);
+        const data = z.object({ ticket: z.null(), ticketError: z.string().optional() }).parse(result.structuredContent);
+        assert.equal(Boolean(data.ticketError), mode === 'inspect-error');
+        assert.ok(!JSON.stringify(result).includes('private diagnostic'));
+      }
+      const resource = await client.readResource({ uri: 'ui://ticketmate/status-v3.html' });
+      assert.match(z.object({ text: z.string() }).parse(resource.contents[0]).text, /role="status"/);
+    } finally { await client.close(); await rm(directory, { recursive: true, force: true }); }
+  }
 });

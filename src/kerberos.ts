@@ -2,6 +2,10 @@ import { z } from 'zod';
 import { run } from './command.js';
 import { principalSchema, type Credentials, type Runner, type Ticket, type CommandResult } from './types.js';
 
+// macOS 在默认缓存丢失时仍返回退出码 0，仅输出版本字段。
+const emptyListingSchema = z.object({ version: z.literal(1) }).strict();
+const missingCache = /no credentials|(?:credentials )?cache.*(?:not found|does not exist)/i;
+
 const listingSchema = z.object({
   principal: z.string(), cache: z.string(),
   tickets: z.array(z.object({ Principal: z.string(), Expires: z.string() })),
@@ -18,7 +22,9 @@ export function parseTimestamp(value: string): number {
 }
 
 export function parseTicket(json: string, verbose: string): Ticket | null {
-  const listing = listingSchema.parse(JSON.parse(json));
+  const value: unknown = JSON.parse(json);
+  if (emptyListingSchema.safeParse(value).success) return null;
+  const listing = listingSchema.parse(value);
   const realm = listing.principal.split('@')[1];
   const server = `krbtgt/${realm}@${realm}`;
   const tgt = listing.tickets.find((entry) => entry.Principal === server);
@@ -36,12 +42,14 @@ export class MacCredentials implements Credentials {
   constructor(private readonly execute: Runner = run) {}
 
   async inspect(): Promise<Ticket | null> {
-    const listing = await this.execute('/usr/bin/klist', ['--json']);
+    const listing = await this.execute('/usr/bin/klist', ['--json'], 5000);
+    if (listing.timedOut) throw new Error('读取系统 Kerberos 票据缓存超时。');
     if (listing.code !== 0) {
-      if (/no credentials|credentials cache.*not found|cache.*does not exist/i.test(listing.stderr)) return null;
+      if (missingCache.test(listing.stderr)) return null;
       throw new Error('无法读取系统 Kerberos 票据缓存。');
     }
-    const detail = await this.execute('/usr/bin/klist', ['-v']);
+    if (!parseTicket(listing.stdout, '')) return null;
+    const detail = await this.execute('/usr/bin/klist', ['-v'], 5000);
     if (detail.code !== 0) throw new Error('无法读取 Kerberos 票据续期标志。');
     return parseTicket(listing.stdout, detail.stdout);
   }

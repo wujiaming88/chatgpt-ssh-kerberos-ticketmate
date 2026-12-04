@@ -14,10 +14,10 @@ function render(root: Document, data: PanelData): void {
   const view = headline(data);
   element(root, 'panel').dataset.tone = view.tone;
   const fields = { headline: view.title, description: view.description,
-    principal: data.ticket?.principal ?? '未识别到身份，请先在本机登录',
-    remaining: remaining(data.ticket?.expiresAt), expires: dateText(data.ticket?.expiresAt),
+    principal: data.ticket?.principal ?? (data.settings.principal ? `${data.settings.principal}（维护身份）` : '未识别到身份，请先在本机登录'),
+    remaining: data.ticketError ? '未知' : remaining(data.ticket?.expiresAt), expires: dateText(data.ticket?.expiresAt),
     maintenance: !data.settings.enabled ? '已暂停' : data.serviceLoaded ? '已开启 · 后台运行' : '已开启，但后台服务未加载',
-    renew: data.ticket?.renewable ? dateText(data.ticket.renewUntil) : '此票据不可续期',
+    renew: data.ticketError ? '未知' : !data.ticket ? '—' : data.ticket.renewable ? dateText(data.ticket.renewUntil) : '此票据不可续期',
     checked: `最近检查：${dateText((data.result ?? data.lastCheck)?.checkedAt, true)}` };
   Object.entries(fields).forEach(([id, value]) => { element(root, id).textContent = value; });
   const retryAt = (data.result ?? data.lastCheck)?.nextRetryAt;

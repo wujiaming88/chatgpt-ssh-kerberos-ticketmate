@@ -15,10 +15,17 @@ const phases: Record<CheckResult['phase'], Headline> = {
 };
 
 export function headline(data: PanelData, now = Date.now()): Headline {
+  if (data.ticketError) return { title: '暂时无法读取票据', description: data.ticketError, tone: 'error' };
   if (data.result) return data.result.phase === 'healthy'
     ? { ...phases.healthy, title: '检查完成，票据有效' } : phases[data.result.phase];
   if (data.settings.enabled && data.ticket && data.ticket.principal !== data.settings.principal) return phases['identity-mismatch'];
-  if (!data.ticket || data.ticket.expiresAt <= now) return { title: '没有有效票据', description: '请在本机终端登录，或开启已授权钥匙串重新获取。', tone: 'warning' };
+  if (!data.ticket) {
+    if (data.lastCheck && ['needs-login', 'retrying', 'backoff', 'error'].includes(data.lastCheck.phase)) return phases[data.lastCheck.phase];
+    return { title: '未检测到票据', description: data.settings.enabled && data.settings.allowReacquire
+      ? '重启后票据缓存可能为空。后台将尝试通过已授权的钥匙串恢复，也可点击「检查并续期」。'
+      : '请在本机终端登录；如需自动恢复，可开启自动续期和已授权钥匙串重新获取。', tone: 'warning' };
+  }
+  if (data.ticket.expiresAt <= now) return { title: '没有有效票据', description: '请在本机终端登录，或开启已授权钥匙串重新获取。', tone: 'warning' };
   return { ...phases.healthy, description: data.settings.enabled ? phases.healthy.description : '票据当前可用，自动维护尚未开启。' };
 }
 
@@ -38,5 +45,6 @@ export function remaining(value: number | undefined, now = Date.now()): string {
 
 export function readableSummary(data: PanelData): string {
   const view = headline(data);
+  if (data.ticketError) return `${view.title}。${view.description}`;
   return `${view.title}。${view.description}\n票据到期：${dateText(data.ticket?.expiresAt)}；有效期：${remaining(data.ticket?.expiresAt)}。`;
 }

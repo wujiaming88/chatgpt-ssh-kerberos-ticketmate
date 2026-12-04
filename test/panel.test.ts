@@ -68,3 +68,22 @@ test('暂停、失败退避、过期都不伪报刷新成功', () => {
   assert.equal(headline(value).title, '没有有效票据');
   assert.equal(remaining(0), '已到期');
 });
+
+
+test('空缓存保留维护身份，读取失败显示未知并允许刷新', async () => {
+  const value = data(); value.ticket = null;
+  const { root, panel } = fixture(async () => ({ structuredContent: data() }));
+  value.settings.allowReacquire = true;
+  panel.receive({ structuredContent: value }); panel.ready();
+  assert.equal(root.getElementById('headline')?.textContent, '未检测到票据');
+  assert.match(root.getElementById('description')!.textContent!, /重启.*钥匙串恢复/);
+  assert.match(root.getElementById('principal')!.textContent!, /alice@EXAMPLE.COM（维护身份）/);
+  assert.equal(root.getElementById('renew')?.textContent, '—');
+  value.ticketError = '无法读取本机票据';
+  panel.receive({ structuredContent: value });
+  assert.equal(root.getElementById('headline')?.textContent, '暂时无法读取票据');
+  assert.equal(root.getElementById('remaining')?.textContent, '未知');
+  assert.equal(root.querySelector<HTMLButtonElement>('#reload')?.disabled, false);
+  await panel.perform(false);
+  assert.equal(root.getElementById('headline')?.textContent, '票据有效');
+});
