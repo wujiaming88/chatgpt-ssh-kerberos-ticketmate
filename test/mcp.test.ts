@@ -32,8 +32,8 @@ test('设置动作返回行内文字结果，不挂载 MCP App 沙箱', async ()
       const text = z.array(z.object({ type: z.literal('text'), text: z.string() })).parse(result.content)[0]!.text;
       assert.ok(!text.trim().startsWith('{'));
       assert.ok(!text.includes('\n'));
-      if (name === 'ticketmate.status') assert.match(text, /^alice@EXAMPLE\.COM · (有效至 .+（.+）|票据已过期（.+）) · 自动维护：已暂停$/);
-      else assert.equal(text, '自动维护已暂停，未执行检查');
+      if (name === 'ticketmate.status') assert.match(text, /^(有效至 .+（.+）|票据已过期（.+）) · 自动续期已暂停 · alice@EXAMPLE\.COM$/);
+      else assert.equal(text, '自动续期已暂停，未执行检查');
       assert.ok(result.structuredContent);
     }
   } finally { await client.close(); await rm(directory, { recursive: true, force: true }); }
@@ -108,8 +108,8 @@ test('空缓存或票据读取错误时状态与检查工具仍返回可读结�
         assert.ok(!JSON.stringify(result).includes('private diagnostic'));
         const text = z.array(z.object({ type: z.literal('text'), text: z.string() })).parse(result.content)[0]!.text;
         assert.ok(!text.includes('\n'));
-        if (name === 'ticketmate.status') assert.match(text, mode === 'empty' ? /^未检测到票据，请在本机终端登录 · 自动维护：已暂停$/ : /^无法读取票据，请稍后重试 · 自动维护：已暂停$/);
-        else assert.equal(text, '自动维护已暂停，未执行检查');
+        if (name === 'ticketmate.status') assert.match(text, mode === 'empty' ? /^未检测到票据，请在本机终端登录 · 自动续期已暂停$/ : /^无法读取票据，请稍后重试 · 自动续期已暂停$/);
+        else assert.equal(text, '自动续期已暂停，未执行检查');
       }
     } finally { await client.close(); await rm(directory, { recursive: true, force: true }); }
   }

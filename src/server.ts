@@ -59,7 +59,7 @@ function registerActions(server: McpServer, service: TicketMate): void {
 }
 
 export function createServer(service: TicketMate): McpServer {
-  const server = new McpServer({ name: 'ticketmate', version: '0.2.5' });
+  const server = new McpServer({ name: 'ticketmate', version: '0.2.6' });
   registerSettings(server, service); registerActions(server, service);
   return server;
 }
