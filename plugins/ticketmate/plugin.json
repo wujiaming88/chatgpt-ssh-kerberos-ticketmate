@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "ticketmate",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "description": "票伴：在本机 macOS 后台维护 SSH 使用的 Kerberos 票据。",
   "author": {
     "name": "wujiaming88"
