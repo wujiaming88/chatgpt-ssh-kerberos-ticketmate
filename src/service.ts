@@ -12,7 +12,7 @@ export class TicketMate {
     const settings = await this.store.settings();
     let ticket: Ticket | null = null;
     let ticketError: string | undefined;
-    // 状态查询可降级展示，读取错误不能阻止宿主打开诊断面板。
+    // 状态查询可降级展示，读取错误时仍返回可读的诊断信息。
     try { ticket = await this.credentials.inspect(); }
     catch { ticketError = '无法读取本机票据，请稍后刷新状态或检查系统 Kerberos 服务。'; }
     return { settings, ...(ticketError ? { ticketError } : {}), discovery: await this.detect(), serviceLoaded: await this.supervisor.loaded(), lastCheck: await this.store.result(),

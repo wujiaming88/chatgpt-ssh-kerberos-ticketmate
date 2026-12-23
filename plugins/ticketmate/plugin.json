@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "ticketmate",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "票伴：在本机 macOS 后台维护 SSH 使用的 Kerberos 票据。",
   "author": {
     "name": "wujiaming88"
@@ -14,7 +14,7 @@
       "interface": {
         "displayName": "TicketMate · 票伴",
         "shortDescription": "macOS SSH Kerberos 自动续期",
-        "longDescription": "自动识别本机 Kerberos 身份和 SSH 配置，后台维护票据，并在状态面板展示检查进度、结果与到期时间。",
+        "longDescription": "自动识别本机 Kerberos 身份和 SSH 配置，后台维护票据，并在设置页直接显示检查结果、到期时间与最近检查记录。",
         "developerName": "wujiaming88",
         "category": "Developer Tools",
         "brandColor": "#147D92",

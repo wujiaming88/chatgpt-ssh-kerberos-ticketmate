@@ -1,4 +1,4 @@
-import type { PanelData, CheckResult } from './types.js';
+import type { StatusData, CheckResult } from './types.js';
 
 export interface Headline { title: string; description: string; tone: 'success' | 'warning' | 'neutral' | 'error' }
 const phases: Record<CheckResult['phase'], Headline> = {
@@ -14,7 +14,7 @@ const phases: Record<CheckResult['phase'], Headline> = {
   error: { title: '检查未完成', description: '无法确认票据状态，请稍后重试或检查系统配置。', tone: 'error' },
 };
 
-export function headline(data: PanelData, now = Date.now()): Headline {
+export function headline(data: StatusData, now = Date.now()): Headline {
   if (data.ticketError) return { title: '暂时无法读取票据', description: data.ticketError, tone: 'error' };
   if (data.result) return data.result.phase === 'healthy'
     ? { ...phases.healthy, title: '检查完成，票据有效' } : phases[data.result.phase];
@@ -43,8 +43,11 @@ export function remaining(value: number | undefined, now = Date.now()): string {
   return hours > 0 ? `${hours} 小时 ${minutes % 60} 分钟` : `${minutes} 分钟`;
 }
 
-export function readableSummary(data: PanelData): string {
+export function readableSummary(data: StatusData): string {
   const view = headline(data);
-  if (data.ticketError) return `${view.title}。${view.description}`;
-  return `${view.title}。${view.description}\n票据到期：${dateText(data.ticket?.expiresAt)}；有效期：${remaining(data.ticket?.expiresAt)}。`;
+  const principal = data.ticket?.principal ?? (data.settings.principal ? `${data.settings.principal}（维护身份）` : '未识别到身份，请先在本机登录');
+  const maintenance = !data.settings.enabled ? '已暂停' : data.serviceLoaded ? '已开启 · 后台运行' : '已开启，但后台服务未加载';
+  const expiry = data.ticketError ? '未知' : data.ticket ? `${dateText(data.ticket.expiresAt)}（${remaining(data.ticket.expiresAt)}）` : '无票据';
+  const checked = `最近检查：${dateText((data.result ?? data.lastCheck)?.checkedAt, true)}`;
+  return `${view.title}。${view.description}\n身份：${principal} · 自动维护：${maintenance}\n票据到期：${expiry} · ${checked}`;
 }

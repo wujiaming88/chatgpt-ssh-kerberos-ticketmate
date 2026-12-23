@@ -43,8 +43,8 @@ export const snapshotSchema = z.object({
   discovery: discoverySchema,
 });
 export type Snapshot = z.infer<typeof snapshotSchema>;
-export const panelDataSchema = snapshotSchema.extend({ result: checkResultSchema.optional() });
-export type PanelData = z.infer<typeof panelDataSchema>;
+export const statusDataSchema = snapshotSchema.extend({ result: checkResultSchema.optional() });
+export type StatusData = z.infer<typeof statusDataSchema>;
 export interface CommandResult { code: number; stdout: string; stderr: string; timedOut: boolean }
 export type Runner = (file: string, args: string[], timeoutMs?: number) => Promise<CommandResult>;
 export interface Credentials {

@@ -2,13 +2,10 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { OpenAIExtensions } from '@openai/mcp-extensions/server';
 import { z } from 'zod';
 import type { TicketMate } from './service.js';
-import type { PanelData, Settings } from './types.js';
+import type { Settings, StatusData } from './types.js';
 import { readableSummary } from './presentation.js';
 
-const URI = 'ui://ticketmate/status-v3.html';
-const ui = { ui: { resourceUri: URI }, 'openai/outputTemplate': URI };
-
-function reply(data: PanelData): { content: { type: 'text'; text: string }[]; structuredContent: PanelData } {
+function reply(data: StatusData): { content: { type: 'text'; text: string }[]; structuredContent: StatusData } {
   return { content: [{ type: 'text', text: readableSummary(data) }], structuredContent: data };
 }
 
@@ -29,6 +26,7 @@ function registerSettings(server: McpServer, service: TicketMate): void {
     layout: [{ kind: 'group', title: '票据管理', items: [
       { kind: 'property', property: 'enabled' },
       { kind: 'tool', tool: 'ticketmate.status', description: '查看当前身份、有效期和最近检查结果。' },
+      { kind: 'tool', tool: 'ticketmate.check', description: '检查票据，仅在需要时续期或重新获取。' },
     ] }, { kind: 'group', title: '续期选项', items: [
       { kind: 'property', property: 'allowReacquire' },
       { kind: 'property', property: 'renewBeforeMinutes' },
@@ -44,15 +42,11 @@ function registerActions(server: McpServer, service: TicketMate): void {
     const result = await service.check();
     return reply({ ...await service.status(), result });
   };
+  // 设置页按钮直接展示工具返回的文字，不挂载 MCP App，避免宿主沙箱首次冷启动。
   server.registerTool('ticketmate.status', { title: '票据状态', inputSchema: z.object({}),
-    _meta: ui, annotations: { readOnlyHint: true } }, status);
+    annotations: { readOnlyHint: true } }, status);
   server.registerTool('ticketmate.check', { title: '检查并续期', inputSchema: z.object({}),
-    _meta: ui, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true } }, check);
-  // 面板内更新走纯数据工具，避免每次检查重新挂载界面。
-  server.registerTool('ticketmate.snapshot', { title: '读取状态', inputSchema: z.object({}),
-    _meta: { ui: { visibility: ['app'] } }, annotations: { readOnlyHint: true } }, status);
-  server.registerTool('ticketmate.check_data', { title: '检查并续期', inputSchema: z.object({}),
-    _meta: { ui: { visibility: ['app'] } }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true } }, check);
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true } }, check);
   server.registerTool('ticketmate.refresh', { title: '立即续期或重新获取', inputSchema: z.object({}),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false } }, async () => {
     const result = await service.check(true); return reply({ ...await service.status(), result });
@@ -64,12 +58,8 @@ function registerActions(server: McpServer, service: TicketMate): void {
   });
 }
 
-export function createServer(service: TicketMate, panelHtml: string): McpServer {
-  const server = new McpServer({ name: 'ticketmate', version: '0.2.3' });
-  server.registerResource('ticketmate-panel', URI, { mimeType: 'text/html;profile=mcp-app' }, async () => ({
-    contents: [{ uri: URI, mimeType: 'text/html;profile=mcp-app', text: panelHtml,
-      _meta: { ui: { prefersBorder: false, csp: { connectDomains: [], resourceDomains: [] } } } }],
-  }));
+export function createServer(service: TicketMate): McpServer {
+  const server = new McpServer({ name: 'ticketmate', version: '0.2.4' });
   registerSettings(server, service); registerActions(server, service);
   return server;
 }

@@ -9,9 +9,9 @@ import { z } from 'zod';
 
 const settingsResult = z.object({ values: z.record(z.string(), z.unknown()) });
 
-test('设置动作提供可见面板和可读结果，不输出 JSON 提示框', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'ticketmate-ui-'));
-  const client = new Client({ name: 'ticketmate-ui-test', version: '1' });
+test('设置动作返回行内文字结果，不挂载 MCP App 沙箱', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'ticketmate-actions-'));
+  const client = new Client({ name: 'ticketmate-actions-test', version: '1' });
   try {
     await client.connect(new StdioClientTransport({ command: process.execPath,
       args: ['--import', 'tsx', 'test/mcp-fixture.ts', directory], stderr: 'pipe' }));
@@ -20,21 +20,22 @@ test('设置动作提供可见面板和可读结果，不输出 JSON 提示框',
       items: z.array(z.object({ kind: z.string(), tool: z.string().optional() })),
     })) }).parse(settings.structuredContent).layout;
     const actions = layout.flatMap((group) => group.items).filter((item) => item.kind === 'tool');
-    assert.deepEqual(actions.map((item) => item.tool), ['ticketmate.status']);
+    assert.deepEqual(actions.map((item) => item.tool), ['ticketmate.status', 'ticketmate.check']);
     const tools = await client.listTools();
     assert.equal(tools.tools.find((item) => item.name === 'ticketmate.status')?.title, '票据状态');
+    assert.equal(tools.tools.find((item) => item.name === 'ticketmate.check')?.title, '检查并续期');
     for (const name of ['ticketmate.status', 'ticketmate.check']) {
       const tool = tools.tools.find((item) => item.name === name);
-      assert.equal((tool?._meta?.ui as { resourceUri?: string })?.resourceUri, 'ui://ticketmate/status-v3.html');
+      assert.equal(tool?._meta?.ui, undefined);
+      assert.equal(tool?._meta?.['openai/outputTemplate'], undefined);
       const result = await client.callTool({ name, arguments: {} });
       const text = z.array(z.object({ type: z.literal('text'), text: z.string() })).parse(result.content)[0]!.text;
       assert.ok(!text.trim().startsWith('{'));
       assert.match(text, /票据|维护/);
+      assert.match(text, /身份：.*自动维护：/);
+      assert.match(text, /票据到期：.*最近检查：/);
       assert.ok(result.structuredContent);
     }
-    const resource = await client.readResource({ uri: 'ui://ticketmate/status-v3.html' });
-    assert.equal(resource.contents[0]?.mimeType, 'text/html;profile=mcp-app');
-    assert.match(z.object({ text: z.string() }).parse(resource.contents[0]).text, /role="status"/);
   } finally { await client.close(); await rm(directory, { recursive: true, force: true }); }
 });
 
@@ -78,9 +79,10 @@ test('设置优先展示主开关和状态，续期选项明确单位与用途',
       })) })),
     }).parse(result.structuredContent);
     assert.deepEqual(settings.layout.map((group) => group.title), ['票据管理', '续期选项']);
-    assert.deepEqual(settings.layout[0]!.items.map((item) => item.property ?? item.tool), ['enabled', 'ticketmate.status']);
+    assert.deepEqual(settings.layout[0]!.items.map((item) => item.property ?? item.tool), ['enabled', 'ticketmate.status', 'ticketmate.check']);
     assert.deepEqual(settings.layout[1]!.items.map((item) => item.property), ['allowReacquire', 'renewBeforeMinutes']);
     assert.match(settings.layout[0]!.items[1]!.description!, /有效期.*检查结果/);
+    assert.match(settings.layout[0]!.items[2]!.description!, /检查票据.*续期/);
     assert.equal(settings.schema.properties.enabled!.title, '自动续期');
     assert.match(settings.schema.properties.allowReacquire!.description, /无法续期.*钥匙串/);
     assert.match(settings.schema.properties.renewBeforeMinutes!.title, /分钟/);
@@ -89,22 +91,25 @@ test('设置优先展示主开关和状态，续期选项明确单位与用途',
 });
 
 
-test('空缓存或票据读取错误时状态工具仍返回面板可用的数据', async () => {
+test('空缓存或票据读取错误时状态与检查工具仍返回可读结果', async () => {
   for (const mode of ['empty', 'inspect-error']) {
     const directory = await mkdtemp(join(tmpdir(), 'ticketmate-reboot-ui-'));
     const client = new Client({ name: 'ticketmate-reboot-test', version: '1' });
     try {
       await client.connect(new StdioClientTransport({ command: process.execPath,
         args: ['--import', 'tsx', 'test/mcp-fixture.ts', directory, mode], stderr: 'pipe' }));
-      for (const name of ['ticketmate.status', 'ticketmate.snapshot']) {
+      for (const name of ['ticketmate.status', 'ticketmate.check']) {
         const result = await client.callTool({ name, arguments: {} });
         assert.ok(!result.isError);
-        const data = z.object({ ticket: z.null(), ticketError: z.string().optional() }).parse(result.structuredContent);
+        const data = z.object({ ticket: z.null(), ticketError: z.string().optional(),
+          result: z.object({ phase: z.string() }).optional() }).parse(result.structuredContent);
         assert.equal(Boolean(data.ticketError), mode === 'inspect-error');
+        if (name === 'ticketmate.check') assert.equal(data.result?.phase, 'disabled');
         assert.ok(!JSON.stringify(result).includes('private diagnostic'));
+        const text = z.array(z.object({ type: z.literal('text'), text: z.string() })).parse(result.content)[0]!.text;
+        assert.match(text, /身份：.*自动维护：/);
+        assert.match(text, /最近检查：/);
       }
-      const resource = await client.readResource({ uri: 'ui://ticketmate/status-v3.html' });
-      assert.match(z.object({ text: z.string() }).parse(resource.contents[0]).text, /role="status"/);
     } finally { await client.close(); await rm(directory, { recursive: true, force: true }); }
   }
 });
